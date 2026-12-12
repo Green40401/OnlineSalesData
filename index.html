@@ -397,7 +397,7 @@ let ME=null,SES=null,BT=0,MEM=[];const AU={st:'email',em:''};
 const lsj=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const lvl=m=>ME?.role=='admin'?2:({view:1,export:2}[ME?.modules?.[m]]||0),can=m=>lvl(m)>0,canX=m=>lvl(m)>1,fm=()=>(MODS.find(m=>can(m.id))||{id:ME.role=='admin'?'admin':'none'}).id;
 function toast(t,er){let e=$('#toast');if(!e){e=document.createElement('div');e.id='toast';document.body.appendChild(e)}e.textContent=t;e.className=er?'er show':'show';clearTimeout(toast.t);toast.t=setTimeout(()=>e.className=er?'er':'',2600)}
-async function sb(p,o={},auth=true){const h=Object.assign({apikey:AUTH.key,'Content-Type':'application/json'},o.h||{});if(auth&&SES)h.Authorization='Bearer '+SES.access;
+async function sb(p,o={},auth=true){const h=Object.assign({apikey:AUTH.key,'Content-Type':'application/json'},o.h||{});if(auth&&SES?.access)h.Authorization='Bearer '+SES.access;
 const r=await fetch(AUTH.url.replace(/\/$/,'')+p,{method:o.m||'GET',headers:h,body:o.b?JSON.stringify(o.b):undefined}),t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch(e){d=t}
 if(r.status==401&&auth&&SES?.refresh&&!o.rt&&await auRef())return sb(p,Object.assign({},o,{rt:1}),auth);
 if(!r.ok)throw new Error(d?.msg||d?.error_description||d?.message||d?.error||'Request failed ('+r.status+')');return d}
@@ -451,8 +451,8 @@ async function auOut(){try{localStorage.removeItem('ng_sess');sessionStorage.rem
 async function authStart(){auView('load');const h=new URLSearchParams(location.hash.slice(1)),clr=()=>history.replaceState(null,'',location.pathname+location.search);
 try{if(CLOUD&&h.get('access_token')&&h.get('type')=='recovery'){SES={access:h.get('access_token'),refresh:h.get('refresh_token'),email:'',exp:Date.now()+(+h.get('expires_in')||3600)*1e3};clr();const u=await sb('/auth/v1/user');SES.email=AU.em=(u.email||'').toLowerCase();sesSet(JSON.stringify(SES));return auView('setpw')}
 if(h.get('error_description')){clr();return auView('login','Reset link problem: '+h.get('error_description').replace(/\+/g,' ')+'. Please request a new one.')}
-const x=sesGet();if(x?.email){if(CLOUD){SES=x;if(x.exp<Date.now()+6e4&&!await auRef()){SES=null;return auView('login')}}const me=await dbMe(x.email);return me?login(x.email,me):auView('noaccess','',x.email)}}
-catch(e){SES=null;return auView('login','Could not reach the server: '+e.message)}auView(!CLOUD&&!dbDemo().length?'first':'login')}
+const x=sesGet();if(CLOUD&&x?.email&&(!x.access||String(x.access).split('.').length!=3)){try{localStorage.removeItem('ng_sess');sessionStorage.removeItem('ng_sess')}catch(e){}return auView('login')}if(x?.email){if(CLOUD){SES=x;if(x.exp<Date.now()+6e4&&!await auRef()){SES=null;return auView('login')}}const me=await dbMe(x.email);return me?login(x.email,me):auView('noaccess','',x.email)}}
+catch(e){SES=null;try{localStorage.removeItem('ng_sess');sessionStorage.removeItem('ng_sess')}catch(_){}return auView('login','Could not reach the server: '+e.message)}auView(!CLOUD&&!dbDemo().length?'first':'login')}
 // ---- admin: password reset requests + set password
 async function pwReqs(){try{return CLOUD?await sb('/rest/v1/password_requests?select=*&status=eq.pending&order=created_at.desc'):(lsj('ng_pwreq')||[]).filter(x=>x.status=='pending')}catch(e){return null}}
 async function pwDone(em){if(CLOUD)await sb('/rest/v1/password_requests?email=eq.'+encodeURIComponent(em)+'&status=eq.pending',{m:'PATCH',h:{Prefer:'return=minimal'},b:{status:'done'}});else lss('ng_pwreq',JSON.stringify((lsj('ng_pwreq')||[]).map(x=>x.email==em?{...x,status:'done'}:x)))}
